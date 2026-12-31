@@ -1,282 +1,93 @@
-
+<!DOCTYPE html>
 <html>
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <link rel="manifest" href="manifest.json">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="LeyMap">
-    <link rel="apple-touch-icon" href="icon-192.png">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Stargate Resonance Scanner</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+<style>
+    body { margin: 0; padding: 0; }
+    #map { height: 100vh; width: 100vw; }
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="theme-color" content="#000000">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
-    <style>
-        body { margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        #map { height: 100vh; width: 100vw; }
-        .custom-icon {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            border-radius: 50%;
-            color: white;
-            font-weight: bold;
-            font-size: 11px;
-            border: 2px solid white;
-            box-shadow: 0 0 4px rgba(0,0,0,0.5);
-        }
-        /* Custom HUD Legend */
-        .cosmic-hud {
-            position: absolute;
-            bottom: 20px;
-            left: 20px;
-            background: rgba(10, 15, 28, 0.9);
-            border: 2px solid #00ffcc;
-            border-radius: 8px;
-            padding: 15px;
-            color: #ffffff;
-            font-family: monospace;
-            z-index: 1000;
-            pointer-events: auto;
-            box-shadow: 0 0 15px rgba(0, 255, 204, 0.3);
-            max-width: 320px;
-        }
-        .cosmic-hud h4 { margin: 0 0 10px 0; color: #00ffcc; text-transform: uppercase; font-size: 14px; letter-spacing: 1px; border-bottom: 1px solid rgba(0, 255, 204, 0.3); padding-bottom: 5px; }
-        .cosmic-hud div { margin-bottom: 6px; font-size: 11px; }
-        .highlight { color: #ffd700; font-weight: bold; }
-    </style>
+    /* Floating, collapsible control panel */
+    #control-panel {
+        position: absolute; top: 10px; left: 10px; z-index: 2000;
+        background: rgba(10,10,15,0.95); border: 1px solid gold;
+        border-radius: 8px; color: #fff;
+        font-family: 'Courier New', monospace; width: 280px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.8); transition: all 0.3s ease;
+    }
+    #control-panel.minimized { width: auto; min-width: 170px; }
+    #control-panel.minimized .panel-content { display: none; }
+    .panel-header {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 10px 15px; cursor: pointer;
+        background: rgba(255,215,0,0.12); border-bottom: 1px solid gold;
+        user-select: none; font-weight: bold; letter-spacing: 1px;
+    }
+    #control-panel.minimized .panel-header { border-bottom: none; }
+    .panel-header:hover { background: rgba(255,215,0,0.25); }
+    .panel-content { padding: 15px; }
+    .panel-content p { margin: 6px 0; font-size: 13px; }
+    .panel-content .val { color: gold; font-weight: bold; }
+    .toggle-icon { color: gold; font-size: 1.3em; }
+    #scan-btn {
+        width: 100%; margin-top: 10px; padding: 8px; background: gold;
+        color: #000; border: none; border-radius: 4px; cursor: pointer;
+        font-weight: bold; font-family: inherit;
+    }
+</style>
 </head>
 <body>
-    <div id="map"></div>
+<div id="map"></div>
 
-    <!-- Cosmic & Giza Proportions HUD Overlay -->
-    <div class="cosmic-hud">
-        <h4>Cosmic Proportions HUD</h4>
-        <div><b>Giza Latitude:</b> <span class="highlight">29.9792458° N</span></div>
-        <div><b>Speed of Light:</b> <span class="highlight">299,792,458 m/s</span></div>
-        <div><b>Scale Factor:</b> <span class="highlight">1 : 43,200</span></div>
-        <div><b>Node Ground Radius:</b> <span class="highlight">150 meters</span></div>
-        <div><b>Earth Scale Eq:</b> <span class="highlight">6480.00 km</span></div>
-        <div style="font-size: 9px; opacity: 0.8; margin-top: 10px; border-top: 1px dashed rgba(255,255,255,0.2); padding-top: 5px;">
-            * The local Node radius scaled up by the Great Pyramid's Earth ratio equals 6480.00 kilometers of planetary curvature.
-        </div>
+<!-- Collapsible menu -->
+<div id="control-panel">
+    <div class="panel-header" onclick="toggleMenu()">
+        <span>👁️ STARGATE CONTROLS</span>
+        <span class="toggle-icon" id="toggle-icon">−</span>
     </div>
+    <div class="panel-content">
+        <p>Location: <span class="val">Giza Plateau</span></p>
+        <p>Epoch: <span class="val">2500 BCE</span></p>
+        <p>Solstice Azimuth: <span class="val">62.59°</span></p>
+        <p>Topology Variance: <span class="val">0.63°</span></p>
+        <p>Resonance Score: <span class="val">96 / 100</span></p>
+        <button id="scan-btn" onclick="alert('Scan engine running on backend…')">RUN SCAN</button>
+    </div>
+</div>
 
-    <script>
-        var map = L.map('map').setView([29.9792458, 31.1342], 14);
+<script>
+    var lat = 29.9792, lon = 31.1342, azimuth = 62.59;
+    var dist = 0.009;
+    var r1 = azimuth - 0.5, r2 = azimuth + 0.5;
+    var lat1 = lat + dist * Math.cos(r1 * Math.PI/180);
+    var lon1 = lon + dist * Math.sin(r1 * Math.PI/180);
+    var lat2 = lat + dist * Math.cos(r2 * Math.PI/180);
+    var lon2 = lon + dist * Math.sin(r2 * Math.PI/180);
 
-        // SATELLITE IMAGERY
-        var satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-            attribution: 'Tiles &copy; Esri',
-            maxZoom: 18
-        }).addTo(map);
+    var map = L.map('map').setView([lat, lon], 16);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri', maxZoom: 18
+    }).addTo(map);
 
-        // Active Core Layers Group
-        var coreGroup = L.layerGroup().addTo(map);
+    L.polygon([[lat, lon], [lat1, lon1], [lat2, lon2]], {
+        color: 'gold', fillColor: 'gold', fillOpacity: 0.4, weight: 2
+    }).addTo(map).bindPopup("<b>Solstice Alignment Wedge</b><br>Azimuth: 62.59°");
 
-        // Solstice Alignment Wedge
-        var wedge = L.polygon([
-            [29.9792458, 31.1342],
-            [29.983458556480002, 31.142153155527225],
-            [29.983319113154064, 31.142225466961424]
-        ], {
-            color: 'gold',
-            fillColor: 'gold',
-            fillOpacity: 0.4,
-            weight: 2
-        }).addTo(coreGroup).bindPopup("<b>Solstice Alignment Wedge</b><br>Azimuth: 62.59°");
+    L.circle([lat, lon], {
+        color: 'red', fillColor: '#f03', fillOpacity: 0.6, radius: 150
+    }).addTo(map).bindPopup("<b>Capacitor Node</b><br>Resonance: 96/100");
 
-        // Capacitor Node
-        var capacitor = L.circle([29.9792458, 31.1342], {
-            color: 'red',
-            fillColor: '#f03',
-            fillOpacity: 0.6,
-            radius: 150
-        }).addTo(coreGroup).bindPopup("<b>High-Density Capacitor Node</b><br>Resonance Score: 96/100<br>Scaled Planet Radius Equivalent: 6480.00 km");
-
-        // Ley Lines
-        var leyLine1 = L.polyline([[29.9642458, 31.1192], [29.9942458, 31.1492]], {color: '#00ffcc', weight: 3, opacity: 0.7, dashArray: '10, 10'}).addTo(coreGroup);
-        var leyLine2 = L.polyline([[29.9942458, 31.1192], [29.9642458, 31.1492]], {color: '#00ffcc', weight: 3, opacity: 0.7, dashArray: '10, 10'}).addTo(coreGroup);
-
-        // Custom Icons Helper
-        function createIcon(htmlSymbol, bgColor) {
-            return L.divIcon({
-                html: htmlSymbol,
-                className: 'custom-icon',
-                iconSize: [26, 26],
-                iconAnchor: [13, 13],
-                popupAnchor: [0, -10],
-                style: 'background-color: ' + bgColor
-            });
-        }
-
-        var icons = {
-            schools: createIcon('🎓', '#3f51b5'),
-            universities: createIcon('🏛️', '#1a237e'),
-            churches: createIcon('⛪', '#9c27b0'),
-            military: createIcon('🎖️', '#d84315'),
-            datacenters: createIcon('💻', '#212121'),
-            libraries: createIcon('📖', '#4caf50'),
-            caves: createIcon('🕳️', '#4e342e'),
-            courthouses: createIcon('⚖️', '#e53935'),
-            police: createIcon('🚨', '#0d47a1'),
-            fire: createIcon('🚒', '#b71c1c'),
-            post: createIcon('✉️', '#ffb300'),
-            // Corporate & Billionaire Brands
-            amazon: createIcon('📦', '#ff9900'),
-            google: createIcon('🔍', '#4285f4'),
-            trump: createIcon('🏢', '#ffd700'),
-            gates: createIcon('💉', '#00a4ef'),
-            bezos: createIcon('🚀', '#232f3e'),
-            walmart: createIcon('🛒', '#007dc6'),
-            rockefeller: createIcon('👑', '#6a1b9a'),
-            // Dedicated HQ icons
-            hq_icon: createIcon('🏢', '#263238')
-        };
-
-        var overlays = {};
-
-        // 1. Municipal & Civic
-        overlays["Schools"] = L.layerGroup([
-            L.marker([29.9812458, 31.1312], {icon: icons.schools}).bindPopup("Primary School Node"),
-            L.marker([29.983245800000002, 31.1292], {icon: icons.schools}).bindPopup("Secondary School Node")
-        ]);
-        overlays["Universities"] = L.layerGroup([
-            L.marker([29.9852458, 31.1362], {icon: icons.universities}).bindPopup("University Campus Complex")
-        ]);
-        overlays["Churches"] = L.layerGroup([
-            L.marker([29.9762458, 31.1322], {icon: icons.churches}).bindPopup("Historical Church"),
-            L.marker([29.9782458, 31.1382], {icon: icons.churches}).bindPopup("Community Chapel")
-        ]);
-        overlays["Military Bases"] = L.layerGroup([
-            L.circle([29.9872458, 31.1262], {color: 'orange', radius: 400, fillOpacity: 0.2}).bindPopup("Restricted Military Zone"),
-            L.marker([29.9872458, 31.1262], {icon: icons.military}).bindPopup("Military Command Post")
-        ]);
-        overlays["Data Centers"] = L.layerGroup([
-            L.marker([29.974245800000002, 31.1402], {icon: icons.datacenters}).bindPopup("Hyperscale Data Center")
-        ]);
-        overlays["Libraries"] = L.layerGroup([
-            L.marker([29.980245800000002, 31.1372], {icon: icons.libraries}).bindPopup("Municipal Library Archive")
-        ]);
-        overlays["Power Grids"] = L.layerGroup([
-            L.polyline([[29.971245800000002, 31.1292], [29.9752458, 31.1432]], {color: 'yellow', weight: 4}).bindPopup("High-Voltage Transmission Path")
-        ]);
-        overlays["Communication Lines"] = L.layerGroup([
-            L.polyline([[29.9672458, 31.1322], [29.9912458, 31.1362]], {color: 'magenta', weight: 2, dashArray: '5, 5'}).bindPopup("Microwave Comm Relay Trunk")
-        ]);
-        overlays["Fiber Optics"] = L.layerGroup([
-            L.polyline([[29.9782458, 31.1222], [29.980245800000002, 31.1462]], {color: '#ff00ff', weight: 3}).bindPopup("Underground Dark Fiber Backbone")
-        ]);
-        overlays["Flight Plans"] = L.layerGroup([
-            L.polyline([[29.9642458, 31.1192], [29.9942458, 31.1492]], {color: 'white', weight: 2, opacity: 0.6}).bindPopup("Low-Altitude Flight Path Corridor")
-        ]);
-        overlays["Gas Lines"] = L.layerGroup([
-            L.polyline([[29.9692458, 31.1442], [29.989245800000003, 31.1242]], {color: 'orange', weight: 4, dashArray: '15, 10, 5, 10'}).bindPopup("High-Pressure Natural Gas Line")
-        ]);
-        overlays["Water Systems"] = L.layerGroup([
-            L.polyline([[29.977245800000002, 31.1252], [29.974245800000002, 31.1302]], {color: 'blue', weight: 5}).bindPopup("Main Water Aqueduct / Supply Line")
-        ]);
-        overlays["Sewage"] = L.layerGroup([
-            L.polyline([[29.9722458, 31.1272], [29.9702458, 31.1322]], {color: 'brown', weight: 4}).bindPopup("Sewer Drainage Interceptor Trunk")
-        ]);
-        overlays["Cave Systems"] = L.layerGroup([
-            L.polygon([[29.9822458, 31.1392], [29.977245800000002, 31.1352]], {color: 'grey', fillColor: 'grey', fillOpacity: 0.5}).bindPopup("Subterranean Cave Network Outer Limit"),
-            L.marker([29.9822458, 31.1392], {icon: icons.caves}).bindPopup("Cave Entrance A"),
-            L.marker([29.977245800000002, 31.1352], {icon: icons.caves}).bindPopup("Cave Entrance B")
-        ]);
-        overlays["Courthouses & Town Halls"] = L.layerGroup([
-            L.marker([29.9842458, 31.1332], {icon: icons.courthouses}).bindPopup("Municipal Courthouse & Legislative Chamber")
-        ]);
-        overlays["Police Stations"] = L.layerGroup([
-            L.marker([29.977245800000002, 31.1412], {icon: icons.police}).bindPopup("Police Precinct Headquarters")
-        ]);
-        overlays["Fire Stations"] = L.layerGroup([
-            L.marker([29.980245800000002, 31.1272], {icon: icons.fire}).bindPopup("Fire & Rescue Dispatch Hub")
-        ]);
-        overlays["Post Offices"] = L.layerGroup([
-            L.marker([29.9752458, 31.1372], {icon: icons.post}).bindPopup("Main Post Office & Logistical Node")
-        ]);
-
-        // 16. Corporate Holdings (Industrials)
-        overlays["Amazon Logistics & Holdings"] = L.layerGroup([
-            L.marker([29.9822458, 31.1232], {icon: icons.amazon}).bindPopup("<b>Amazon Robotics Hub</b><br>Commercial supply and fulfillment infrastructure.")
-        ]);
-        overlays["Google Tech & Infrastructure"] = L.layerGroup([
-            L.marker([29.9702458, 31.1452], {icon: icons.google}).bindPopup("<b>Google High-Speed Tech Terminal</b><br>Involved in signal interception & web routing.")
-        ]);
-        overlays["Trump Properties / Assets"] = L.layerGroup([
-            L.marker([29.9912458, 31.1382], {icon: icons.trump}).bindPopup("<b>Trump Manufacturing Hub</b><br>Heavy structural steel & raw components.")
-        ]);
-        overlays["Bill Gates Tech/Agricultural Investments"] = L.layerGroup([
-            L.marker([29.9732458, 31.1302], {icon: icons.gates}).bindPopup("<b>Gates Agricultural R&D Hub</b><br>Genetics, biosafety, & food pipeline tracking.")
-        ]);
-        overlays["Jeff Bezos Logistics & Aerospace"] = L.layerGroup([
-            L.marker([29.9902458, 31.1222], {icon: icons.bezos}).bindPopup("<b>Bezos Blue Origin Parts Assembly</b><br>Aerospace propulsion mechanics & aerospace logistics.")
-        ]);
-        overlays["Walmart Distribution Network"] = L.layerGroup([
-            L.marker([29.9672458, 31.1242], {icon: icons.walmart}).bindPopup("<b>Walmart Super-Regional Hub</b><br>Critical distribution infrastructure & inventory nodes.")
-        ]);
-        overlays["Rockefeller Estate & Energy Assets"] = L.layerGroup([
-            L.marker([29.9882458, 31.1322], {icon: icons.rockefeller}).bindPopup("<b>Rockefeller Global Foundation</b><br>Fossil fuel & early energy foundation coordination.")
-        ]);
-
-        // 17. Corporate Headquarters
-        overlays["Corporate Headquarters"] = L.layerGroup([
-            L.marker([[29.9842458, 31.1232]], {icon: icons.hq_icon}).bindPopup("<b>Amazon HQ (Projected)</b><br>Primary executive & central command core."),
-            L.marker([[29.9722458, 31.1462]], {icon: icons.hq_icon}).bindPopup("<b>Googleplex HQ (Projected)</b><br>Primary data and hardware operations command center."),
-            L.marker([[29.9932458, 31.1382]], {icon: icons.hq_icon}).bindPopup("<b>Trump Tower HQ (Projected)</b><br>Corporate executive portfolio headquarters."),
-            L.marker([[29.9752458, 31.1292]], {icon: icons.hq_icon}).bindPopup("<b>Gates Foundation HQ (Projected)</b><br>Command node for international programs."),
-            L.marker([[29.992245800000003, 31.1222]], {icon: icons.hq_icon}).bindPopup("<b>Bezos Earth Fund / HQ (Projected)</b><br>Sovereign wealth logistics operational core."),
-            L.marker([[29.9652458, 31.1252]], {icon: icons.hq_icon}).bindPopup("<b>Walmart Home Office HQ (Projected)</b><br>Global retail network orchestration center."),
-            L.marker([[29.9902458, 31.1332]], {icon: icons.hq_icon}).bindPopup("<b>Rockefeller Plaza HQ (Projected)</b><br>Historic financial command center and real estate trust.")
-        ]);
-
-        // 18. Demographic Heatmaps
-        var povertyPoly = L.polygon([
-            [29.9792458 - 0.015, 31.1342 - 0.015],
-            [29.9792458, 31.1342 - 0.015],
-            [29.9792458, 31.1342],
-            [29.9792458 - 0.015, 31.1342]
-        ], {color: 'red', fillColor: 'red', fillOpacity: 0.25, weight: 1});
-        
-        var incomePoly = L.polygon([
-            [29.9792458, 31.1342],
-            [29.9792458 + 0.015, 31.1342],
-            [29.9792458 + 0.015, 31.1342 + 0.015],
-            [29.9792458, 31.1342 + 0.015]
-        ], {color: 'green', fillColor: 'green', fillOpacity: 0.25, weight: 1});
-
-        var densityPoly = L.polygon([
-            [29.9792458 - 0.007, 31.1342 - 0.007],
-            [29.9792458 + 0.007, 31.1342 - 0.007],
-            [29.9792458 + 0.007, 31.1342 + 0.007],
-            [29.9792458 - 0.007, 31.1342 + 0.007]
-        ], {color: 'cyan', fillColor: 'cyan', fillOpacity: 0.2, weight: 1});
-
-        overlays["Demographics: Low Income / Poverty Zones"] = L.layerGroup([povertyPoly.bindPopup("<b>Poverty Status Map</b><br>Poverty Level: Elevated (>28% below baseline)<br>Avg Annual Household Income: < $21,500")]);
-        overlays["Demographics: High Income Zones"] = L.layerGroup([incomePoly.bindPopup("<b>Household Income Map</b><br>Income Index: Affluent Zone<br>Avg Annual Household Income: > $120,000")]);
-        overlays["Demographics: High Population Density"] = L.layerGroup([densityPoly.bindPopup("<b>Population Density Map</b><br>Density Category: High Concentration (>14,000/sq km)<br>Correlates with higher node capacitance scores.")]);
-
-        // Add Base layer & Toggle controls to map
-        L.control.layers({
-            "Satellite View": satellite
-        }, overlays, {
-            collapsed: false
-        }).addTo(map);
-    </script>
-
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('service-worker.js')
-                    .then(reg => console.log('Service Worker Registered'))
-                    .catch(err => console.log('Service Worker Registration Failed:', err));
-            });
-        }
-    </script>
+    function toggleMenu() {
+        var panel = document.getElementById('control-panel');
+        var icon  = document.getElementById('toggle-icon');
+        panel.classList.toggle('minimized');
+        icon.textContent = panel.classList.contains('minimized') ? '+' : '−';
+    }
+</script>
 </body>
 </html>
