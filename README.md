@@ -7,7 +7,7 @@ The site is wrapped with Capacitor. The same web app is bundled into native Andr
 
 ### Requirements
 
-- Node.js 22 or newer and npm
+- Node.js 24 or newer and npm
 - Android Studio and the Android SDK to build or run Android
 - macOS with Xcode to build or run iOS
 
