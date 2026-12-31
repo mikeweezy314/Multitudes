@@ -1,0 +1,20 @@
+{
+  "name": "multitudes",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ley Lines & Corporate Grid Explorer",
+  "scripts": {
+    "build": "node scripts/copy-web-assets.mjs",
+    "sync": "npm run build && cap sync",
+    "android": "npm run sync && cap open android",
+    "ios": "npm run sync && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}
